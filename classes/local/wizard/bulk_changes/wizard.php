@@ -75,8 +75,20 @@ final class wizard extends \tool_mulib\muform\wizard_page {
     }
 
     #[\Override]
+    protected function get_stage_descriptions(): array {
+        return [
+            'columns' => get_string('bulkchanges_columns_desc', 'tool_mucohort'),
+        ];
+    }
+
+    #[\Override]
     protected function get_locked_stages(): array {
         return ['source'];
+    }
+
+    #[\Override]
+    protected function is_reset_allowed(): bool {
+        return true;
     }
 
     #[\Override]
