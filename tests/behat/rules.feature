@@ -36,15 +36,20 @@ Feature: Draft rules of rule-based cohorts
     And "Approve rules" "button" should not exist
 
     When I press "Add include rule"
+    Then I should see "Step 1 of 3" in the ".muform-wizardbuttons" "css_element"
+    And "Back" "button" should not exist in the ".muform-wizardbuttons" "css_element"
+    And "Start again" "button" should not exist
     And I set the following muform fields:
       | Rule type | tool_mucohort:userfield |
     And I press "Continue"
+    And I should see "Step 2 of 3" in the ".muform-wizardbuttons" "css_element"
     And I set the following muform fields:
       | Field        | department     |
       | textoperator | startswith     |
       | textvalues   | Sales\nHR      |
     And I press "Continue"
-    Then I should see "Department starts with \"Sales\" or \"HR\""
+    Then I should see "Step 3 of 3" in the ".muform-wizardbuttons" "css_element"
+    And I should see "Department starts with \"Sales\" or \"HR\""
     And I should see "Users matching this rule"
     And I press "Add rule"
     And I should see "Draft rules are waiting for approval"
@@ -96,7 +101,7 @@ Feature: Draft rules of rule-based cohorts
     And I should see "Add members only"
     And I should see "Every 7 days"
     And I click on "Sync history" "link" in the ".secondary-navigation" "css_element"
-    And I should see "There is no sync history yet."
+    And I should see "Nothing to display"
     And I click on "Draft rules" "link" in the ".secondary-navigation" "css_element"
     And I should see "members are never removed because of rules"
     And I click on "Overview" "link" in the ".secondary-navigation" "css_element"
@@ -110,12 +115,12 @@ Feature: Draft rules of rule-based cohorts
       | syncnow | 1 |
     And I click on "Approve rules" "button" in the "dialog[open]" "css_element"
     And "Run queued sync now" "button" should exist
-    And the following should exist in the "reportbuilder-table" table:
+    And the following should exist in the mureport:
       | Status | Added | Removed |
       | Queued | 0     | 0       |
     And I run all adhoc tasks
     And I reload the page
-    And the following should exist in the "reportbuilder-table" table:
+    And the following should exist in the mureport:
       | Status   | Added | Removed |
       | Finished | 1     | 0       |
     And I click on "Members" "link" in the ".secondary-navigation" "css_element"
@@ -123,8 +128,8 @@ Feature: Draft rules of rule-based cohorts
     And I should see "Add members only"
     And I should see "Blocked users"
     And I should see "(Finished, added: 1, removed: 0)"
-    And I should see "User 1" in the "reportbuilder-table" "table"
-    And I should not see "User 2" in the "reportbuilder-table" "table"
+    And I should see "User 1" in the ".tool_mureport-table" "css_element"
+    And I should not see "User 2" in the ".tool_mureport-table" "css_element"
     And I click on "Active rules" "link" in the ".secondary-navigation" "css_element"
     And I should see "Membership is synchronised with active rules."
     And I should see "Department is \"Sales\""
@@ -132,7 +137,7 @@ Feature: Draft rules of rule-based cohorts
     And I press "Sync now"
     And I should see "Membership is updated with active rules by a background task" in the "dialog[open]" "css_element"
     And I click on "Sync now" "button" in the "dialog[open]" "css_element"
-    And the following should exist in the "reportbuilder-table" table:
+    And the following should exist in the mureport:
       | Status | Added | Removed |
       | Queued | 0     | 0       |
     And I click on "Active rules" "link" in the ".secondary-navigation" "css_element"
@@ -146,6 +151,7 @@ Feature: Draft rules of rule-based cohorts
     # Rules without settings skip the settings stage, the stepper keeps it greyed out.
     Then ".muform-wizard-stages .muform-stepper-item.skipped" "css_element" should exist
     And I should see "Check" in the ".muform-wizard-stages [aria-current='step']" "css_element"
+    And I should see "Step 2 of 2" in the ".muform-wizardbuttons" "css_element"
     And I press "Add rule"
     And I should see "User account is suspended"
     And I press "Discard draft rules"
@@ -160,7 +166,7 @@ Feature: Draft rules of rule-based cohorts
       | user  | cohort |
       | user2 | STAFF  |
     And I click on "Cohorts" "link" in the ".breadcrumb" "css_element"
-    And I click on "Staff" "link" in the "reportbuilder-table" "table"
+    And I click on "Staff" "link" in the ".tool_mureport-table" "css_element"
     When I click on "Cohort actions" "button"
     And I click on "Convert cohort type" "link"
     And I set the following muform fields in the "dialog[open]" "css_element":
@@ -175,8 +181,8 @@ Feature: Draft rules of rule-based cohorts
     And I should see "Add members only"
     And I should see "Forced: 2, blocked: 0"
     And I click on "Members" "link" in the ".secondary-navigation" "css_element"
-    And I should see "User 1" in the "reportbuilder-table" "table"
-    And I should see "User 2" in the "reportbuilder-table" "table"
+    And I should see "User 1" in the ".tool_mureport-table" "css_element"
+    And I should see "User 2" in the ".tool_mureport-table" "css_element"
 
     When I click on "Overview" "link" in the ".secondary-navigation" "css_element"
     And I click on "Cohort actions" "button"
@@ -187,5 +193,5 @@ Feature: Draft rules of rule-based cohorts
     And I click on "Convert" "button" in the "dialog[open]" "css_element"
     And I should see "Standard"
     And I click on "Members" "link" in the ".secondary-navigation" "css_element"
-    And I should see "User 1" in the "reportbuilder-table" "table"
-    And I should see "User 2" in the "reportbuilder-table" "table"
+    And I should see "User 1" in the ".tool_mureport-table" "css_element"
+    And I should see "User 2" in the ".tool_mureport-table" "css_element"
