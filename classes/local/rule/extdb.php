@@ -105,6 +105,11 @@ abstract class extdb extends base {
     }
 
     #[\Override]
+    public function get_references(array $config): array {
+        return self::create_references('tool_mulib', 'extdb_query', $config['queryid'] ?? null);
+    }
+
+    #[\Override]
     public function get_sql(array $config, ?int $userid): sql {
         $query = self::get_query($config);
         $source = $this->mucohort->id ? extdb_source::get_source((int)$this->mucohort->id, $config['queryid']) : null;
@@ -156,6 +161,12 @@ abstract class extdb extends base {
     #[\Override]
     public function has_settings(): bool {
         return true;
+    }
+
+    #[\Override]
+    public function can_edit(): bool {
+        $context = \core\context::instance_by_id((int)$this->cohort->contextid);
+        return has_capability('tool/mucohort:manageextdb', $context);
     }
 
     #[\Override]

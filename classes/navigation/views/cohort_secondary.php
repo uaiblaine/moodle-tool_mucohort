@@ -50,15 +50,15 @@ final class cohort_secondary extends \core\navigation\views\secondary {
 
         $cohort = $this->cohort;
 
-        $url = new url('/admin/tool/mucohort/cohort.php', ['id' => $cohort->get_id()]);
-        $this->add(get_string('tab_overview', 'tool_mucohort'), $url, \navigation_node::TYPE_SETTING, null, 'cohort_overview');
-
         if ($cohort->can_view()) {
+            $url = new url('/admin/tool/mucohort/cohort.php', ['id' => $cohort->get_id()]);
+            $this->add(get_string('tab_overview', 'tool_mucohort'), $url, \navigation_node::TYPE_SETTING, null, 'cohort_overview');
+
             $url = new url('/admin/tool/mucohort/cohort_usage.php', ['id' => $cohort->get_id()]);
             $this->add(get_string('tab_usage', 'tool_mucohort'), $url, \navigation_node::TYPE_SETTING, null, 'cohort_usage');
         }
 
-        if ($cohort instanceof \tool_mucohort\local\type\advanced && $cohort->can_view()) {
+        if ($cohort instanceof \tool_mucohort\local\type\advanced && $cohort->can_view_access()) {
             $url = new url('/admin/tool/mucohort/cohort_access.php', ['id' => $cohort->get_id()]);
             $this->add(get_string('tab_access', 'tool_mucohort'), $url, \navigation_node::TYPE_SETTING, null, 'cohort_access');
         }
@@ -83,7 +83,7 @@ final class cohort_secondary extends \core\navigation\views\secondary {
         }
 
         // Exceptions are always the second last tab, right before members.
-        if ($cohort instanceof \tool_mucohort\local\type\advanced && $cohort->can_view_members()) {
+        if ($cohort instanceof \tool_mucohort\local\type\rules && $cohort->can_view_members()) {
             $url = new url('/admin/tool/mucohort/cohort_exceptions.php', ['id' => $cohort->get_id()]);
             $name = get_string('tab_exceptions', 'tool_mucohort');
             $this->add($name, $url, \navigation_node::TYPE_SETTING, null, 'cohort_exceptions');

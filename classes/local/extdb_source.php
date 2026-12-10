@@ -207,7 +207,8 @@ final class extdb_source {
             if ($value === '') {
                 continue;
             }
-            if ($type === 'userid' && !preg_match('/^[1-9][0-9]*$/D', $value)) {
+            // Longer values cannot be ids, they would fail the integer cast when matching all rows at once.
+            if ($type === 'userid' && !preg_match('/^[1-9][0-9]{0,17}$/D', $value)) {
                 continue;
             }
             return [$type, \core_text::substr($value, 0, 255)];
@@ -228,7 +229,7 @@ final class extdb_source {
 
         $identifier = '{tool_mucohort_extdb_user}.useridentifier';
         $matches = [
-            'userid' => 'u.id = ' . $DB->sql_cast_char2int($identifier),
+            'userid' => 'u.id = ' . \tool_mulib\local\mudb::sql_cast_char2int($identifier),
             'username' => "u.username = $identifier",
             'useremail' => "LOWER(u.email) = LOWER($identifier)",
             'useridnumber' => "u.idnumber = $identifier",
@@ -270,26 +271,6 @@ final class extdb_source {
             $update->timefirstcompleted = time();
         }
         $DB->update_record('tool_mucohort_extdb', $update);
-    }
-
-    /**
-     * Returns queries used in active or draft rules of all cohorts.
-     *
-     * @return int[]
-     */
-    public static function get_used_queryids(): array {
-        global $DB;
-
-        $result = [];
-        $select = 'rulesjson IS NOT NULL OR pendingrulesjson IS NOT NULL';
-        $rs = $DB->get_recordset_select('tool_mucohort_rules', $select, null, 'id ASC', 'id, rulesjson, pendingrulesjson');
-        foreach ($rs as $record) {
-            foreach (self::get_rule_queryids([$record->rulesjson, $record->pendingrulesjson]) as $queryid) {
-                $result[$queryid] = $queryid;
-            }
-        }
-        $rs->close();
-        return array_values($result);
     }
 
     /**

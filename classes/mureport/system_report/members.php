@@ -22,7 +22,6 @@ use tool_mureport\mureport\action;
 use tool_mureport\mureport\column;
 use tool_mureport\mureport\entity\user;
 use tool_mureport\mureport\join;
-use tool_mureport\mureport\row;
 use tool_mureport\mureport\system_report;
 use tool_mucohort\local\type\base;
 use tool_mulib\local\sql;
@@ -152,7 +151,7 @@ final class members extends system_report {
         }
         $cohort = $this->get_cohort();
         if ($selector === 'member:forced') {
-            $columns['member:forced']->set_allowed(fn(): bool => $cohort->get_mucohort() !== null);
+            $columns['member:forced']->set_allowed(fn(): bool => $cohort instanceof \tool_mucohort\local\type\rules);
         } else if ($selector === 'member:actions') {
             $removable = $cohort->get_member_remove_form_class() && $cohort->can_manage_members();
             $columns['member:actions']->add_action(new action(
@@ -160,7 +159,7 @@ final class members extends system_report {
                 new lang_string('member_remove', 'tool_mucohort'),
                 'i/delete'
             ))
-                ->set_available(fn(stdClass $fields, row $row): bool => $removable && !$fields->forced)
+                ->set_available(fn(): bool => $removable)
                 ->set_url(fn(stdClass $fields): url => new url(
                     '/admin/tool/mucohort/management/member_remove.php',
                     ['id' => $fields->id]
@@ -169,5 +168,18 @@ final class members extends system_report {
                 ->set_destructive();
         }
         return $columns;
+    }
+
+    #[\Override]
+    protected function define_filters(string $selector): array {
+        $filters = parent::define_filters($selector);
+        if ($this->is_inspectmode()) {
+            return $filters;
+        }
+        if ($selector === 'member:forced') {
+            $cohort = $this->get_cohort();
+            $filters['member:forced']->set_allowed(fn(): bool => $cohort instanceof \tool_mucohort\local\type\rules);
+        }
+        return $filters;
     }
 }

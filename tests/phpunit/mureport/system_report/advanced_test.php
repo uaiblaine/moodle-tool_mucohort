@@ -110,6 +110,24 @@ final class advanced_test extends \advanced_testcase {
         $this->assertSame(['Bob Beta'], $this->get_texts($rows, 'auser:fullname'));
         $this->assertArrayNotHasKey('access:managemembers', $rows[0]['cells']);
 
+        // Curator may see access records, other delegates may not.
+        $this->setUser($user1);
+        $this->assertTrue($curated->can_view_access());
+        $rows = $this->get_rows(reports\access::make_instance($curated->get_id()));
+        $this->assertSame(['Anna Alpha', 'Bob Beta'], $this->get_texts($rows, 'auser:fullname'));
+        $this->assertSame([], $this->get_actions($rows[0], 'access:actions'));
+        $this->setUser($user2);
+        $this->assertTrue($curated->can_view());
+        $this->assertFalse($curated->can_view_access());
+        $this->assertFalse($rules->can_view_access());
+        try {
+            reports\access::make_instance($curated->get_id())->require_access();
+            $this->fail('Exception expected');
+        } catch (\moodle_exception $ex) {
+            $this->assertInstanceOf(\core\exception\required_capability_exception::class, $ex);
+        }
+        $this->setAdminUser();
+
         $standard = $this->getDataGenerator()->create_cohort();
         $this->expectException(\core\exception\invalid_parameter_exception::class);
         reports\access::make_instance((int)$standard->id)->require_access();
@@ -117,14 +135,14 @@ final class advanced_test extends \advanced_testcase {
 
     public function test_exceptions(): void {
         $syscontext = \core\context\system::instance();
-        $curated = curated::create((object)['contextid' => $syscontext->id, 'name' => 'Curated']);
+        $rules = rules::create((object)['contextid' => $syscontext->id, 'name' => 'Rules']);
         $user1 = $this->getDataGenerator()->create_user(['firstname' => 'Anna', 'lastname' => 'Alpha']);
         $user2 = $this->getDataGenerator()->create_user(['firstname' => 'Bob', 'lastname' => 'Beta']);
-        exception::set($curated, (int)$user1->id, exception::TYPE_FORCED, 'Manager');
-        exception::set($curated, (int)$user2->id, exception::TYPE_BLOCKED, null);
+        exception::set($rules, (int)$user1->id, exception::TYPE_FORCED, 'Manager');
+        exception::set($rules, (int)$user2->id, exception::TYPE_BLOCKED, null);
 
         $this->setAdminUser();
-        $report = reports\exceptions::make_instance($curated->get_id());
+        $report = reports\exceptions::make_instance($rules->get_id());
         $rows = $this->get_rows($report);
         $this->assertSame(['Anna Alpha', 'Bob Beta'], $this->get_texts($rows, 'auser:fullname'));
         $this->assertSame(['Forced', 'Blocked'], $this->get_texts($rows, 'exception:type'));
@@ -135,11 +153,16 @@ final class advanced_test extends \advanced_testcase {
         $this->assertSame(['Bob Beta'], $this->get_texts($rows, 'auser:fullname'));
 
         $viewer = $this->getDataGenerator()->create_user();
-        access::set($curated, (int)$viewer->id, ['viewmembers'], false);
+        access::set($rules, (int)$viewer->id, ['viewmembers'], false);
         $this->setUser($viewer);
-        $rows = $this->get_rows(reports\exceptions::make_instance($curated->get_id()));
+        $rows = $this->get_rows(reports\exceptions::make_instance($rules->get_id()));
         $this->assertArrayNotHasKey('exception:reason', $rows[0]['cells']);
         $this->assertSame([], $this->get_actions($rows[0], 'exception:actions'));
+
+        $this->setAdminUser();
+        $curated = curated::create((object)['contextid' => $syscontext->id, 'name' => 'Curated']);
+        $this->expectException(\core\exception\invalid_parameter_exception::class);
+        reports\exceptions::make_instance($curated->get_id())->require_access();
     }
 
     public function test_sync_history(): void {

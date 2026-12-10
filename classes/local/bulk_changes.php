@@ -18,9 +18,9 @@
 
 namespace tool_mucohort\local;
 
-use tool_mucohort\local\type\advanced;
 use tool_mucohort\local\type\base;
 use tool_mucohort\local\type\curated;
+use tool_mucohort\local\type\rules;
 use tool_mulib\local\import_util;
 use tool_mulib\local\search_util;
 use tool_mulib\local\sql;
@@ -31,7 +31,8 @@ use stdClass;
  *
  * One list is processed at a time and the same action applies to all users in it.
  * Users are matched the same way as in the user pickers, restrictions of the cohort type
- * (blocked users, candidate cohort, tenants, member limit, forced users) apply.
+ * (unconfirmed accounts, users not related to the tenant, candidate cohort, member limit,
+ * blocked and forced users) apply. Changes reveal membership, so they require viewing of members.
  *
  * Wizard state keys: rows (parsed data), headers and column (where the identifiers are),
  * action, identifiertype and reason (what to do).
@@ -108,7 +109,7 @@ final class bulk_changes {
                 $actions[self::ACTION_REMOVE] = get_string('bulkchanges_remove', 'tool_mucohort');
             }
         }
-        if ($cohort instanceof advanced && $cohort->can_manage_exceptions()) {
+        if ($cohort instanceof rules && $cohort->can_manage_exceptions()) {
             $actions[self::ACTION_FORCE] = get_string('bulkchanges_force', 'tool_mucohort');
             $actions[self::ACTION_BLOCK] = get_string('bulkchanges_block', 'tool_mucohort');
             $actions[self::ACTION_UNEXCEPT] = get_string('bulkchanges_unexcept', 'tool_mucohort');
@@ -123,15 +124,14 @@ final class bulk_changes {
      * @return array action => description
      */
     public static function get_action_descriptions(base $cohort): array {
-        $add = get_string('bulkchanges_add_desc', 'tool_mucohort');
-        $remove = get_string('bulkchanges_remove_desc', 'tool_mucohort');
         if ($cohort instanceof curated) {
             $add = get_string('bulkchanges_add_curated_desc', 'tool_mucohort');
-            $remove = get_string('bulkchanges_remove_curated_desc', 'tool_mucohort');
+        } else {
+            $add = get_string('bulkchanges_add_desc', 'tool_mucohort');
         }
         return [
             self::ACTION_ADD => $add,
-            self::ACTION_REMOVE => $remove,
+            self::ACTION_REMOVE => get_string('bulkchanges_remove_desc', 'tool_mucohort'),
             self::ACTION_FORCE => get_string('exception_forced_desc', 'tool_mucohort'),
             self::ACTION_BLOCK => get_string('exception_blocked_desc', 'tool_mucohort'),
             self::ACTION_UNEXCEPT => get_string('bulkchanges_unexcept_desc', 'tool_mucohort'),
@@ -458,11 +458,11 @@ final class bulk_changes {
             foreach ($check->userids as $userid) {
                 $cohort->remove_member($userid);
             }
-        } else if ($action === self::ACTION_UNEXCEPT && $cohort instanceof advanced) {
+        } else if ($action === self::ACTION_UNEXCEPT && $cohort instanceof rules) {
             foreach ($check->userids as $userid) {
                 exception::remove((int)exception::get_record($cohort, $userid)->id);
             }
-        } else if ($cohort instanceof advanced) {
+        } else if ($cohort instanceof rules) {
             $type = ($action === self::ACTION_FORCE) ? exception::TYPE_FORCED : exception::TYPE_BLOCKED;
             foreach ($check->userids as $userid) {
                 exception::set($cohort, $userid, $type, $reason);
@@ -556,10 +556,14 @@ final class bulk_changes {
             $members = array_fill_keys($members, true);
 
             if ($action === self::ACTION_ADD || $action === self::ACTION_REMOVE) {
-                $allowedsql = ($action === self::ACTION_ADD) ? $cohort->get_new_member_sql() : $cohort->get_removable_member_sql();
-                $sql = (new sql("SELECT u.id FROM {user} u WHERE u.id $insql /* allowed */", $inparams))
-                    ->replace_comment('allowed', $allowedsql->wrap('AND (', ')'));
-                $allowed = array_fill_keys($DB->get_fieldset_sql($sql->sql, $sql->params), true);
+                if ($action === self::ACTION_ADD) {
+                    $sql = (new sql("SELECT u.id FROM {user} u WHERE u.id $insql /* allowed */", $inparams))
+                        ->replace_comment('allowed', $cohort->get_new_member_sql()->wrap('AND (', ')'));
+                    $allowed = array_fill_keys($DB->get_fieldset_sql($sql->sql, $sql->params), true);
+                } else {
+                    // Members may be always removed if the cohort type allows removing.
+                    $allowed = array_fill_keys($chunk, true);
+                }
                 foreach ($chunk as $userid) {
                     $done = ($action === self::ACTION_ADD) ? isset($members[$userid]) : !isset($members[$userid]);
                     if ($done) {

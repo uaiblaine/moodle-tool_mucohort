@@ -377,22 +377,64 @@ abstract class base {
     /**
      * SQL condition on user table alias "u" for users that may be added as new members.
      *
-     * @return \tool_mulib\local\sql
-     */
-    public function get_new_member_sql(): \tool_mulib\local\sql {
-        return new \tool_mulib\local\sql(
-            "NOT EXISTS (SELECT 'x' FROM {cohort_members} ncm WHERE ncm.cohortid = ? AND ncm.userid = u.id)",
-            [$this->cohort->id]
-        );
-    }
-
-    /**
-     * SQL condition on user table alias "u" for members that may be removed directly.
+     * New members must not be members already, must be confirmed real users
+     * and must be related to the tenant of the cohort context if tenants are active.
      *
      * @return \tool_mulib\local\sql
      */
-    public function get_removable_member_sql(): \tool_mulib\local\sql {
-        return new \tool_mulib\local\sql('1=1');
+    public function get_new_member_sql(): \tool_mulib\local\sql {
+        $conditions = [];
+        $conditions[] = new \tool_mulib\local\sql(
+            "NOT EXISTS (SELECT 'x' FROM {cohort_members} ncm WHERE ncm.cohortid = ? AND ncm.userid = u.id)",
+            [$this->cohort->id]
+        );
+        $conditions[] = $this->get_eligible_user_sql();
+        return \tool_mulib\local\sql::join(' AND ', $conditions);
+    }
+
+    /**
+     * SQL condition on user table alias "u" for users that may be cohort members.
+     *
+     * Users must be confirmed real users and related to the tenant of the cohort context.
+     *
+     * @return \tool_mulib\local\sql
+     */
+    protected function get_eligible_user_sql(): \tool_mulib\local\sql {
+        global $CFG;
+        $conditions = [new \tool_mulib\local\sql('u.deleted = 0 AND u.confirmed = 1 AND u.id <> ?', [(int)$CFG->siteguest])];
+        $tenant = $this->get_tenant_related_user_sql();
+        if ($tenant) {
+            $conditions[] = $tenant;
+        }
+        return \tool_mulib\local\sql::join(' AND ', $conditions);
+    }
+
+    /**
+     * SQL condition on user table alias "u" for users related to the tenant of the cohort context.
+     *
+     * Related users are tenant members and global users in the associated cohort of the tenant.
+     * Only the cohort context matters, never the tenant of the current user, because membership
+     * must not depend on who triggers the sync.
+     *
+     * @return \tool_mulib\local\sql|null null if there is no tenant restriction
+     */
+    protected function get_tenant_related_user_sql(): ?\tool_mulib\local\sql {
+        if (!\tool_mulib\local\mulib::is_mutenancy_active()) {
+            return null;
+        }
+        $tenantid = (int)$this->get_context()->tenantid;
+        if (!$tenantid) {
+            return null;
+        }
+        return new \tool_mulib\local\sql(
+            // Null safe, the condition is also negated.
+            "(COALESCE(u.tenantid, 0) = ? OR (u.tenantid IS NULL AND EXISTS (
+                SELECT 'x'
+                  FROM {tool_mutenancy_tenant} rt
+                  JOIN {cohort_members} rcm ON rcm.cohortid = rt.assoccohortid
+                 WHERE rt.id = ? AND rcm.userid = u.id)))",
+            [$tenantid, $tenantid]
+        );
     }
 
     /**
@@ -522,6 +564,7 @@ abstract class base {
         $DB->delete_records('tool_mucohort_sync', ['mucohortid' => $mucohortid]);
         $DB->delete_records('tool_mucohort_rules', ['mucohortid' => $mucohortid]);
         \tool_mucohort\local\profilefield_util::update_references($mucohortid);
+        \tool_mucohort\local\rule_reference::delete($mucohortid);
         $DB->delete_records('tool_mucohort_curated', ['mucohortid' => $mucohortid]);
         $DB->delete_records('tool_mucohort_access', ['mucohortid' => $mucohortid]);
         $DB->delete_records('tool_mucohort_exception', ['mucohortid' => $mucohortid]);
