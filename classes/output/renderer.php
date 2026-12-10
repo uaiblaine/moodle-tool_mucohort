@@ -127,8 +127,8 @@ final class renderer extends \plugin_renderer_base {
     private function render_rule_actions(rules $cohort, string $uuid, array $rule): string {
         $params = ['id' => $cohort->get_id(), 'rule' => $uuid];
         $result = '';
-        $available = $cohort->get_rule_types()->get_class($rule['kind'], $rule['type']);
-        if ($available && $cohort->get_rule_instance($rule)->has_settings()) {
+        $instance = $cohort->get_rule_types()->get_class($rule['kind'], $rule['type']) ? $cohort->get_rule_instance($rule) : null;
+        if ($instance && $instance->has_settings() && $instance->can_edit()) {
             $url = new url('/admin/tool/mucohort/management/rule_edit.php', $params);
             $result .= $this->render(new icon($url, get_string('rule_update', 'tool_mucohort'), 'i/edit'));
         }
@@ -207,11 +207,10 @@ final class renderer extends \plugin_renderer_base {
             $details->add(get_string('maxmembers', 'tool_mucohort'), $cohort->format_maxmembers());
         }
 
-        $blocked = (string)exception::count($cohort, exception::TYPE_BLOCKED);
-        $url = new url('/admin/tool/mucohort/cohort_exceptions.php', ['id' => $cohort->get_id()]);
-        $details->add(get_string('members_blocked', 'tool_mucohort'), html_writer::link($url, $blocked));
-
         if ($cohort instanceof rules) {
+            $blocked = (string)exception::count($cohort, exception::TYPE_BLOCKED);
+            $url = new url('/admin/tool/mucohort/cohort_exceptions.php', ['id' => $cohort->get_id()]);
+            $details->add(get_string('members_blocked', 'tool_mucohort'), html_writer::link($url, $blocked));
             $url = new url('/admin/tool/mucohort/cohort_sync.php', ['id' => $cohort->get_id()]);
             $summary = \tool_mucohort\local\sync::get_summary($cohort);
             $details->add(get_string('sync_last', 'tool_mucohort'), html_writer::link($url, $summary));

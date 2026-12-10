@@ -103,7 +103,7 @@
         <FIELD NAME="broken" TYPE="int" LENGTH="1" NOTNULL="true" DEFAULT="0" SEQUENCE="false" COMMENT="1 means rules could not be evaluated (missing cohort or source), sync is skipped until fixed; reason is shown by re-parsing the rules"/>
         <FIELD NAME="rulesjson" TYPE="text" NOTNULL="false" SEQUENCE="false" COMMENT="Active rules, NULL means no rules were approved yet and sync is inactive; sync runs when not NULL and not broken"/>
         <FIELD NAME="pendingrulesjson" TYPE="text" NOTNULL="false" SEQUENCE="false" COMMENT="Draft rules waiting for approval via preview, NULL if there is no draft"/>
-        <FIELD NAME="synctype" TYPE="int" LENGTH="1" NOTNULL="true" DEFAULT="1" SEQUENCE="false" COMMENT="How sync changes membership: 0 no changes, 1 add and remove members, 2 add members only (blocked users and users of other tenants are still removed); applies from the next sync"/>
+        <FIELD NAME="synctype" TYPE="int" LENGTH="1" NOTNULL="true" DEFAULT="1" SEQUENCE="false" COMMENT="How sync changes membership: 0 no changes, 1 add and remove members, 2 add members only (blocked users and users not related to the tenant are still removed); applies from the next sync"/>
         <FIELD NAME="syncinterval" TYPE="int" LENGTH="10" NOTNULL="false" SEQUENCE="false" COMMENT="Automatic sync interval in seconds, NULL means manual sync only"/>
         <FIELD NAME="syncpriority" TYPE="int" LENGTH="1" NOTNULL="true" DEFAULT="1" SEQUENCE="false" COMMENT="Sync priority bucket: 0 high, 1 normal, 2 low; high cohorts sync first, then normal, then low, order within a bucket is not defined"/>
         <FIELD NAME="synconusercreated" TYPE="int" LENGTH="1" NOTNULL="true" DEFAULT="0" SEQUENCE="false" COMMENT="1 means membership of user is evaluated instantly after manual creation of a single account, not in bulk operations"/>
@@ -120,6 +120,22 @@
         <INDEX NAME="synconusercreated" UNIQUE="false" FIELDS="synconusercreated" COMMENT="Fast lookup after user creation, only few cohorts have it enabled"/>
         <INDEX NAME="synconfirstlogin" UNIQUE="false" FIELDS="synconfirstlogin" COMMENT="Fast lookup on login, only few cohorts have it enabled"/>
         <INDEX NAME="synconlogin" UNIQUE="false" FIELDS="synconlogin" COMMENT="Fast lookup on login, only few cohorts have it enabled"/>
+      </INDEXES>
+    </TABLE>
+    <TABLE NAME="tool_mucohort_rule_ref" COMMENT="Records referenced by active rules of rule-based cohorts, rebuilt when rules are approved; draft rules are not included">
+      <FIELDS>
+        <FIELD NAME="id" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="true"/>
+        <FIELD NAME="mucohortid" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false"/>
+        <FIELD NAME="component" TYPE="char" LENGTH="100" NOTNULL="true" SEQUENCE="false" COMMENT="Component of referenced record, for example core_cohort or tool_muprog"/>
+        <FIELD NAME="type" TYPE="char" LENGTH="100" NOTNULL="true" SEQUENCE="false" COMMENT="Type of referenced record within the component, for example cohort or program"/>
+        <FIELD NAME="itemid" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false" COMMENT="Id of referenced record, it may not exist any more"/>
+      </FIELDS>
+      <KEYS>
+        <KEY NAME="primary" TYPE="primary" FIELDS="id"/>
+        <KEY NAME="mucohortid" TYPE="foreign" FIELDS="mucohortid" REFTABLE="tool_mucohort" REFFIELDS="id"/>
+      </KEYS>
+      <INDEXES>
+        <INDEX NAME="component-type-itemid-mucohortid" UNIQUE="true" FIELDS="component, type, itemid, mucohortid" COMMENT="Lookup of cohorts using a record, each record is listed once per cohort"/>
       </INDEXES>
     </TABLE>
     <TABLE NAME="tool_mucohort_sync" COMMENT="History of all sync runs of rule-based cohorts for tracking duration and changes over time, purged after configurable retention period">
